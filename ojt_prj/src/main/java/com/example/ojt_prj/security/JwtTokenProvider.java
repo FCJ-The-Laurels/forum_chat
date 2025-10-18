@@ -3,7 +3,7 @@ package com.example.ojt_prj.security;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
+import io.jsonwebtoken.security.SignatureException; // Vẫn cần import này
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +28,7 @@ public class JwtTokenProvider {
     private final SecretKey key;
     private final long expirationInMs;
 
+    // Constructor giữ nguyên, cách đọc key đã đúng
     public JwtTokenProvider(
             @Value("${jwt.secret}") String secret,
             @Value("${jwt.expiration-in-ms}") long expirationInMs
@@ -38,19 +39,21 @@ public class JwtTokenProvider {
     }
 
     public Authentication getAuthentication(String token) {
+        // ✅ SỬA LẠI: Dùng cú pháp cũ Jwts.parser()
         try {
-            Claims claims = Jwts.parser()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
+            Claims claims = Jwts.parser() // Sử dụng parser()
+                    .setSigningKey(key) // Giữ nguyên
+                    // .build() // Bỏ .build()
+                    .parseClaimsJws(token) // Dùng parseClaimsJws()
                     .getBody();
 
             String userId = claims.getSubject();
             if (userId == null) {
-                log.error("User ID (sub) not found in JWT");
+                log.error("!!! GetAuthentication ERROR: User ID (sub) not found in JWT");
                 return null;
             }
 
+            // Xử lý roles an toàn
             List<String> roles = Optional.ofNullable(claims.get("roles", List.class)).orElse(Collections.emptyList());
             List<GrantedAuthority> authorities = roles.stream()
                     .map(SimpleGrantedAuthority::new)
@@ -58,13 +61,26 @@ public class JwtTokenProvider {
 
             UserPrincipal principal = new UserPrincipal(userId, authorities);
 
+            log.info("Successfully parsed token for user: {}", userId);
             return new UsernamePasswordAuthenticationToken(principal, token, authorities);
-        } catch (Exception e) {
-            log.error("Error getting authentication from token: {}", e.getMessage());
-            return null;
+
+        } catch (SignatureException ex) {
+            log.error("!!! GetAuthentication ERROR: Invalid JWT signature: {}", ex.getMessage());
+        } catch (MalformedJwtException ex) {
+            log.error("!!! GetAuthentication ERROR: Invalid JWT token: {}", ex.getMessage());
+        } catch (ExpiredJwtException ex) {
+            log.error("!!! GetAuthentication ERROR: Expired JWT token: {}", ex.getMessage());
+        } catch (UnsupportedJwtException ex) {
+            log.error("!!! GetAuthentication ERROR: Unsupported JWT token: {}", ex.getMessage());
+        } catch (IllegalArgumentException ex) {
+            log.error("!!! GetAuthentication ERROR: JWT claims string is empty or invalid: {}", ex.getMessage());
+        } catch (Exception e) { // Bắt các lỗi khác
+            log.error("!!! GetAuthentication ERROR: Unexpected error parsing JWT: {}", e.getMessage(), e);
         }
+        return null; // Trả về null nếu có bất kỳ lỗi nào
     }
 
+    // CreateToken giữ nguyên
     public String createToken(String userId, List<String> roles) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationInMs);
@@ -78,9 +94,14 @@ public class JwtTokenProvider {
                 .compact();
     }
 
+    // Sửa lại validateToken cho cú pháp cũ
     public boolean validateToken(String token) {
         try {
-            Jwts.parser().setSigningKey(key).build().parseClaimsJws(token);
+            // ✅ SỬA LẠI: Dùng cú pháp cũ Jwts.parser()
+            Jwts.parser() // Sử dụng parser()
+                    .setSigningKey(key) // Giữ nguyên
+                    // .build() // Bỏ .build()
+                    .parseClaimsJws(token); // Dùng parseClaimsJws()
             return true;
         } catch (SignatureException ex) {
             log.error("Invalid JWT signature");
@@ -92,6 +113,8 @@ public class JwtTokenProvider {
             log.error("Unsupported JWT token");
         } catch (IllegalArgumentException ex) {
             log.error("JWT claims string is empty.");
+        } catch (Exception e) { // Bắt lỗi chung phòng trường hợp khác
+            log.error("Token validation failed unexpectedly: {}", e.getMessage());
         }
         return false;
     }

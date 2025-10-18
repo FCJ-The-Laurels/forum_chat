@@ -12,7 +12,7 @@ import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal; // ✅ THÊM IMPORT NÀY
 import org.springframework.stereotype.Controller;
 
 import java.util.UUID;
@@ -24,22 +24,32 @@ public class ChatController {
     private final MessageService messageService;
     private final SimpMessageSendingOperations messagingTemplate;
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
+
     @MessageMapping("/chat.sendMessage/{roomId}")
     public void sendMessage(
             @DestinationVariable UUID roomId,
-            @Payload SendMessageRequest sendMessageRequest) {
+            @Payload SendMessageRequest sendMessageRequest,
+            @AuthenticationPrincipal UserPrincipal currentUser) { // ✅ THÊM THAM SỐ NÀY
 
-        // Log 1: Ghi lại ngay khi phương thức được gọi để xác nhận tin nhắn đã đến đúng nơi
-        log.info("--- [START] Processing message for room: {}", roomId);
+        // Kiểm tra xem currentUser có null không (phòng trường hợp xác thực thất bại nhưng vẫn vào được)
+        if (currentUser == null) {
+            log.error("!!! [ERROR] Unauthorized message received for room: {}. No authenticated user found.", roomId);
+            // Có thể gửi một tin nhắn lỗi lại cho người gửi hoặc chỉ log và bỏ qua
+            return;
+        }
+
+        // Lấy ID người gửi thật từ principal đã được xác thực
+        String senderId = currentUser.getId();
+
+        // Log 1: Ghi lại thông tin đầy đủ hơn, bao gồm cả người gửi
+        log.info("--- [START] Processing message from user '{}' for room: {}", senderId, roomId);
         log.info("--> Received Payload: {}", sendMessageRequest);
 
-        // Sử dụng try-catch để bắt bất kỳ lỗi nào xảy ra trong quá trình xử lý
         try {
-            String dummyUserId = "00000000-0000-0000-0000-000000000000";
-
+            // ✅ BỎ DUMMY USER ID và SỬ DỤNG SENDER ID THẬT
             // Log 2: Ghi lại trước khi gọi service để lưu tin nhắn
-            log.info("--> Attempting to save message to database...");
-            Message savedMessage = messageService.saveMessage(roomId, dummyUserId, sendMessageRequest);
+            log.info("--> Attempting to save message to database for sender: {}...", senderId);
+            Message savedMessage = messageService.saveMessage(roomId, senderId, sendMessageRequest);
 
             // Log 3: Ghi lại ID của tin nhắn nếu lưu thành công
             log.info("--> SUCCESS: Message saved with ID: {}", savedMessage.getId());
@@ -53,10 +63,8 @@ public class ChatController {
             log.info("--- [END] Successfully processed message for room: {}", roomId);
 
         } catch (Exception e) {
-            // Log 5: Nếu có bất kỳ lỗi nào, ghi lại toàn bộ lỗi và stack trace
-            // Đây là phần quan trọng nhất để tìm ra nguyên nhân
-            log.error("!!! [ERROR] Failed to process message for room: {}. Reason:", roomId, e);
+            // Log 5: Ghi lại lỗi với đầy đủ context
+            log.error("!!! [ERROR] Failed to process message from user '{}' for room: {}. Reason:", senderId, roomId, e);
         }
     }
 }
-
