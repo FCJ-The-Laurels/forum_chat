@@ -43,7 +43,7 @@ public class JwtTokenProvider {
         try {
             Claims claims = Jwts.parser() // Sử dụng parser()
                     .setSigningKey(key) // Giữ nguyên
-                    // .build() // Bỏ .build()
+                    .build() // Bỏ .build()
                     .parseClaimsJws(token) // Dùng parseClaimsJws()
                     .getBody();
 
@@ -100,7 +100,7 @@ public class JwtTokenProvider {
             // ✅ SỬA LẠI: Dùng cú pháp cũ Jwts.parser()
             Jwts.parser() // Sử dụng parser()
                     .setSigningKey(key) // Giữ nguyên
-                    // .build() // Bỏ .build()
+                    .build() // Bỏ .build()
                     .parseClaimsJws(token); // Dùng parseClaimsJws()
             return true;
         } catch (SignatureException ex) {
