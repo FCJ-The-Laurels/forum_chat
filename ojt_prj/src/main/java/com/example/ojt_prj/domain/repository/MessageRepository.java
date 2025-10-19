@@ -6,12 +6,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
-import java.util.UUID;
-
 @Repository
 public interface MessageRepository extends MongoRepository<Message, String> {
 
-    // Find messages for a specific room with pagination
-    Page<Message> findByRoomId(UUID roomId, Pageable pageable);
+    // ✅ SỬA LỖI: Kiểu dữ liệu của roomId phải là String
+    Page<Message> findByRoomId(String roomId, Pageable pageable);
 
 }

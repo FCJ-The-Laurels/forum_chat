@@ -8,7 +8,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -16,7 +15,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class MessageResponse {
     private String id;
-    private UUID roomId;
+    private String roomId; // ✅ SỬA LỖI: Đổi UUID thành String
     private String senderId;
     private LocalDateTime timestamp;
     private MessageType type;

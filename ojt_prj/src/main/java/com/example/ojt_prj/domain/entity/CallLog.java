@@ -22,7 +22,7 @@ import java.util.UUID;
 public class CallLog {
 
     @Id
-    private UUID id;
+    private String id;
 
     @DBRef
     @Field("room_id")

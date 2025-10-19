@@ -24,34 +24,44 @@ public class StompChannelInterceptor implements ChannelInterceptor {
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
+        // Chỉ xử lý frame CONNECT để xác thực
         if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
             log.info("--- STOMP Interceptor: Received CONNECT frame ---");
 
-            String token = accessor.getFirstNativeHeader("passcode");
-            if (!StringUtils.hasText(token)) {
-                log.info("No passcode found, checking for Authorization header...");
-                token = accessor.getFirstNativeHeader("Authorization");
-                if (StringUtils.hasText(token) && token.startsWith("Bearer ")) {
-                    token = token.substring(7);
-                }
-            }
+            // --- SỬA ĐỔI BẮT ĐẦU ---
+            // 1. Đọc token từ header "Authorization" theo chuẩn Bearer Token
+            String authHeader = accessor.getFirstNativeHeader("Authorization");
+            String jwt = null;
 
-            if (StringUtils.hasText(token)) {
-                // ✅ BỌC TOÀN BỘ LOGIC TRONG TRY-CATCH
+            if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+                jwt = authHeader.substring(7);
+            }
+            // --- SỬA ĐỔI KẾT THÚC ---
+
+            if (StringUtils.hasText(jwt)) {
                 try {
-                    // Không cần gọi validateToken() riêng lẻ nếu getAuthentication() đã làm điều đó
-                    Authentication authentication = tokenProvider.getAuthentication(token);
-                    accessor.setUser(authentication);
-                    log.info("--> SUCCESS: User '{}' authenticated for WebSocket session.", authentication.getName());
+                    Authentication authentication = tokenProvider.getAuthentication(jwt);
+
+                    // --- SỬA ĐỔI BẮT ĐẦU ---
+                    // 2. Thêm kiểm tra null để tránh NullPointerException
+                    if (authentication != null) {
+                        accessor.setUser(authentication);
+                        log.info("--> SUCCESS: User '{}' authenticated for WebSocket session.", authentication.getName());
+                    } else {
+                        // Trường hợp token hợp lệ về cú pháp nhưng không xác thực được (ví dụ: hết hạn, sai chữ ký)
+                        log.error("!!! WebSocket Authentication FAILED: Authentication object is null.");
+                        return null; // Từ chối kết nối
+                    }
+                    // --- SỬA ĐỔI KẾT THÚC ---
+
                 } catch (Exception e) {
-                    // Nếu có bất kỳ lỗi nào, ghi lại và từ chối kết nối
+                    // Bắt các lỗi khác có thể xảy ra trong quá trình xác thực
                     log.error("!!! WebSocket Authentication ERROR: Token validation failed.", e);
-                    // Bằng cách trả về null, bạn đang âm thầm từ chối kết nối.
-                    // Hoặc bạn có thể ném một exception để server gửi lại frame ERROR.
-                    return null;
+                    return null; // Từ chối kết nối
                 }
             } else {
-                log.warn("--> WARN: CONNECT frame received without a token.");
+                log.warn("--> WARN: CONNECT frame received without a valid token.");
+                return null; // Từ chối kết nối nếu không có token
             }
         }
         return message;

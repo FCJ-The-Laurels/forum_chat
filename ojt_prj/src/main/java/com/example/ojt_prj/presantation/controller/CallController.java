@@ -11,7 +11,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 
 import java.util.Map;
-import java.util.UUID;
 
 @Controller
 @RequiredArgsConstructor
@@ -21,22 +20,18 @@ public class CallController {
 
     @MessageMapping("/call.signal/{roomId}")
     public void handleSignaling(
-            @DestinationVariable UUID roomId,
+            @DestinationVariable String roomId, // ✅ SỬA LỖI: Đổi UUID thành String
             @Payload SignalingMessage message,
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
         // TODO: Add validation to ensure the currentUser is part of the roomId
 
-        // Create a new payload that includes the sender's ID
         Map<String, Object> outgoingMessage = Map.of(
                 "type", message.getType(),
                 "payload", message.getPayload(),
                 "senderId", currentUser.getId()
         );
 
-        // Forward the message to the topic for the specific room.
-        // All clients subscribed to this topic will receive it.
-        // The client-side application is responsible for ignoring messages from itself.
         messagingTemplate.convertAndSend("/topic/call/" + roomId, outgoingMessage);
     }
 }

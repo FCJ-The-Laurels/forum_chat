@@ -27,7 +27,7 @@ public class ChatController {
 
     @MessageMapping("/chat.sendMessage/{roomId}")
     public void sendMessage(
-            @DestinationVariable UUID roomId,
+            @DestinationVariable String roomId,
             @Payload SendMessageRequest sendMessageRequest,
             @AuthenticationPrincipal UserPrincipal currentUser) { // ✅ THÊM THAM SỐ NÀY
 

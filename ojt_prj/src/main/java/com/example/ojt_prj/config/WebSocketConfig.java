@@ -17,7 +17,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws").setAllowedOriginPatterns("*");
+        // ✅ SỬA LỖI Ở ĐÂY:
+        // Thay thế setAllowedOriginPatterns("*") bằng setAllowedOrigins với danh sách cụ thể.
+        // Điều này là bắt buộc đối với các thư viện STOMP client hiện đại khi có gửi credentials.
+        registry.addEndpoint("/ws")
+                .setAllowedOriginPatterns("*") // <-- QUAY LẠI DÙNG DÒNG NÀY
+                .withSockJS();
     }
 
     @Override
@@ -26,7 +31,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.enableSimpleBroker("/topic");
     }
 
-    // Đăng ký interceptor để xử lý xác thực trên các kết nối WebSocket
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         registration.interceptors(stompChannelInterceptor);

@@ -20,7 +20,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
 
     @Transactional
-    public Message saveMessage(UUID roomId, String senderId, SendMessageRequest request) {
+    public Message saveMessage(String roomId, String senderId, SendMessageRequest request) {
         Message message = Message.builder()
                 .roomId(roomId)
                 .senderId(senderId)
@@ -39,7 +39,7 @@ public class MessageService {
     }
 
     @Transactional(readOnly = true)
-    public Page<MessageResponse> getMessageHistory(UUID roomId, Pageable pageable) {
+    public Page<MessageResponse> getMessageHistory(String roomId, Pageable pageable) {
         Page<Message> messages = messageRepository.findByRoomId(roomId, pageable);
         return messages.map(this::toMessageResponse);
     }

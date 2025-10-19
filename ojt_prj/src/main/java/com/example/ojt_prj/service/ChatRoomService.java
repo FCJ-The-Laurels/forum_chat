@@ -21,22 +21,18 @@ public class ChatRoomService {
 
     @Transactional
     public ChatRoomResponse createChatRoom(CreateChatRoomRequest request) {
-        // 1. Xây dựng đối tượng ChatRoom từ request
         ChatRoom chatRoom = ChatRoom.builder()
                 .vipId(request.getVipId())
                 .coachId(request.getCoachId())
                 .build();
 
-        // 2. Gán một UUID ngẫu nhiên cho trường `id`
-        chatRoom.setId(UUID.randomUUID());
+        // ✅ SỬA: Chuyển UUID thành String trước khi gán
+        chatRoom.setId(UUID.randomUUID().toString());
 
-        // 3. Đánh dấu đây là một thực thể mới để Spring Data Auditing hoạt động
         chatRoom.setNew(true);
 
-        // 4. Lưu thực thể, lúc này @CreatedDate sẽ được tự động điền
         ChatRoom savedChatRoom = chatRoomRepository.save(chatRoom);
 
-        // 5. Chuyển đổi sang DTO và trả về
         return toChatRoomResponse(savedChatRoom);
     }
 
@@ -47,6 +43,7 @@ public class ChatRoomService {
                 .collect(Collectors.toList());
     }
 
+    // Phương thức này bây giờ sẽ hoạt động đúng vì cả hai `id` đều là String
     private ChatRoomResponse toChatRoomResponse(ChatRoom chatRoom) {
         return ChatRoomResponse.builder()
                 .id(chatRoom.getId())

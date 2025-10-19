@@ -13,7 +13,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatRoomResponse {
-    private UUID id;
+    private String id;
     private String vipId;
     private String coachId;
     private LocalDateTime createdAt;

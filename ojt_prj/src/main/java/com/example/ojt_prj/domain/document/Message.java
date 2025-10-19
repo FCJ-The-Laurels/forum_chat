@@ -25,7 +25,7 @@ public class Message {
     private String id;
 
     @Field(name = "room_id")
-    private UUID roomId; // Corresponds to the ID in the PostgreSQL chat_rooms table
+    private String roomId; // Corresponds to the ID in the PostgreSQL chat_rooms table
 
     @Field(name = "sender_id")
     private String senderId;
