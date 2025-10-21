@@ -1,19 +1,24 @@
 package com.example.ojt_prj.presantation.controller;
 
+import com.example.ojt_prj.domain.document.component.FileMetadata;
+import com.example.ojt_prj.presantation.dto.FileUploadResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value; // ✅ THÊM IMPORT
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+// Bỏ import ServletUriComponentsBuilder vì không dùng nữa
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,45 +26,69 @@ import java.util.UUID;
 @Slf4j
 public class FileController {
 
-    // Xác định thư mục để lưu file upload.
-    // System.getProperty("user.dir") sẽ lấy thư mục gốc của project.
-    private final String UPLOAD_DIR = System.getProperty("user.dir") + "/uploads";
+    private final Path rootLocation = Paths.get(System.getProperty("user.dir"));
+
+    // ✅ THÊM DÒNG NÀY: Tiêm giá trị từ application.properties vào
+    @Value("${app.server.address}")
+    private String serverAddress;
+
+    private static final List<String> ALLOWED_DOCUMENT_TYPES = Arrays.asList(
+            "application/pdf", "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+            "application/zip"
+    );
 
     @PostMapping("/upload")
-    public ResponseEntity<String> uploadFile(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().body("Please select a file to upload.");
         }
 
         try {
-            // Tạo thư mục 'uploads' nếu nó chưa tồn tại
-            File uploadDir = new File(UPLOAD_DIR);
-            if (!uploadDir.exists()) {
-                uploadDir.mkdir();
+            String originalFileName = file.getOriginalFilename();
+            String contentType = file.getContentType();
+            long fileSize = file.getSize();
+
+            Path subDir;
+            if (contentType != null && contentType.startsWith("image/")) {
+                subDir = Paths.get("uploads", "images");
+            } else if (contentType != null && contentType.startsWith("audio/")) {
+                subDir = Paths.get("uploads", "audio");
+            } else if (ALLOWED_DOCUMENT_TYPES.contains(contentType)) {
+                subDir = Paths.get("uploads", "documents");
+            } else {
+                log.warn("Upload rejected: Unsupported file type '{}'", contentType);
+                return ResponseEntity.badRequest().body("Unsupported file type: " + contentType);
             }
 
-            // Tạo một tên file duy nhất để tránh trùng lặp
-            String originalFileName = file.getOriginalFilename();
+            Path uploadPath = rootLocation.resolve(subDir);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+
             String fileExtension = "";
             if (originalFileName != null && originalFileName.contains(".")) {
                 fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
             }
             String newFileName = UUID.randomUUID().toString() + fileExtension;
 
-            // Lấy đường dẫn đầy đủ và lưu file
-            Path path = Paths.get(UPLOAD_DIR + File.separator + newFileName);
-            Files.write(path, file.getBytes());
-            log.info("Saved file to: {}", path.toString());
+            Path destinationFile = uploadPath.resolve(newFileName).normalize().toAbsolutePath();
+            file.transferTo(destinationFile);
+            log.info("Saved file to: {}", destinationFile);
 
-            // Tạo URL để client có thể truy cập file
-            // Ví dụ: http://localhost:8080/uploads/ten_file_moi.jpg
-            String fileDownloadUri = ServletUriComponentsBuilder.fromCurrentContextPath()
-                    .path("/uploads/")
-                    .path(newFileName)
-                    .toUriString();
+            // ✅ SỬA ĐỔI LOGIC TẠO URL:
+            // Xây dựng URL bằng địa chỉ IP đã cấu hình
+            String path = "/" + subDir.toString().replace(File.separator, "/") + "/" + newFileName;
+            String fileDownloadUri = serverAddress + path;
 
-            // Trả về URL của file đã upload
-            return ResponseEntity.ok(fileDownloadUri);
+            log.info("Generated file URL: {}", fileDownloadUri);
+
+            FileMetadata metadata = new FileMetadata(originalFileName, fileSize, contentType);
+            FileUploadResponse response = new FileUploadResponse(fileDownloadUri, metadata);
+
+            return ResponseEntity.ok(response);
 
         } catch (IOException e) {
             log.error("Failed to store file", e);
@@ -67,3 +96,4 @@ public class FileController {
         }
     }
 }
+
