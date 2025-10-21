@@ -1,9 +1,6 @@
 package com.example.ojt_prj.domain.entity;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
@@ -16,6 +13,7 @@ import java.time.LocalDateTime;
 @Document(collection = "chat_rooms")
 @Data
 @Builder
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatRoom implements Persistable<String> { // ✅ SỬA 1: Đổi UUID thành String
