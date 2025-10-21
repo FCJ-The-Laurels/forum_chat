@@ -3,7 +3,6 @@ package com.example.ojt_prj.presantation.controller;
 import com.example.ojt_prj.domain.document.Message;
 import com.example.ojt_prj.presantation.dto.MessageResponse;
 import com.example.ojt_prj.presantation.dto.SendMessageRequest;
-import com.example.ojt_prj.security.UserPrincipal;
 import com.example.ojt_prj.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -12,10 +11,9 @@ import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
-import org.springframework.security.core.annotation.AuthenticationPrincipal; // ✅ THÊM IMPORT NÀY
 import org.springframework.stereotype.Controller;
 
-import java.util.UUID;
+import java.security.Principal;
 
 @Controller
 @RequiredArgsConstructor
@@ -29,24 +27,22 @@ public class ChatController {
     public void sendMessage(
             @DestinationVariable String roomId,
             @Payload SendMessageRequest sendMessageRequest,
-            @AuthenticationPrincipal UserPrincipal currentUser) { // ✅ THÊM THAM SỐ NÀY
+            Principal principal) { // SỬA Ở ĐÂY: Dùng java.security.Principal
 
-        // Kiểm tra xem currentUser có null không (phòng trường hợp xác thực thất bại nhưng vẫn vào được)
-        if (currentUser == null) {
-            log.error("!!! [ERROR] Unauthorized message received for room: {}. No authenticated user found.", roomId);
-            // Có thể gửi một tin nhắn lỗi lại cho người gửi hoặc chỉ log và bỏ qua
+        // Kiểm tra xem principal có null không
+        if (principal == null) {
+            log.error("!!! [ERROR] Unauthorized message received for room: {}. No authenticated user found (principal is null).", roomId);
             return;
         }
 
         // Lấy ID người gửi thật từ principal đã được xác thực
-        String senderId = currentUser.getId();
+        String senderId = principal.getName(); // SỬA Ở ĐÂY: Dùng principal.getName()
 
         // Log 1: Ghi lại thông tin đầy đủ hơn, bao gồm cả người gửi
         log.info("--- [START] Processing message from user '{}' for room: {}", senderId, roomId);
         log.info("--> Received Payload: {}", sendMessageRequest);
 
         try {
-            // ✅ BỎ DUMMY USER ID và SỬ DỤNG SENDER ID THẬT
             // Log 2: Ghi lại trước khi gọi service để lưu tin nhắn
             log.info("--> Attempting to save message to database for sender: {}...", senderId);
             Message savedMessage = messageService.saveMessage(roomId, senderId, sendMessageRequest);
