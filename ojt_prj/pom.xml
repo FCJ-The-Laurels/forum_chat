@@ -6,7 +6,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>3.5.6</version>
-        <relativePath/>
+        <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.example</groupId>
     <artifactId>ojt_prj</artifactId>
@@ -17,6 +17,8 @@
     <properties>
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Spring Boot Parent sẽ tự động quản lý phiên bản lombok,
+             vì vậy chúng ta có thể dùng ${lombok.version} bên dưới -->
     </properties>
 
     <dependencies>
@@ -58,7 +60,8 @@
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
-            <version>0.12.5</version> </dependency>
+            <version>0.12.5</version>
+        </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-impl</artifactId>
@@ -87,6 +90,33 @@
                     </excludes>
                 </configuration>
             </plugin>
+
+            <!-- =================================================================== -->
+            <!-- === ✅ PHẦN THÊM VÀO ĐỂ SỬA LỖI BUILD === -->
+            <!--
+                Phần này bảo cho trình biên dịch của Maven (maven-compiler-plugin)
+                biết rằng nó cần phải sử dụng Lombok để xử lý các annotation
+                (@Data, @Slf4j, @Builder...) trước khi biên dịch code.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <!--
+                    Phiên bản thường được quản lý bởi spring-boot-starter-parent,
+                    vì vậy không cần ghi rõ ở đây.
+                -->
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <!-- =================================================================== -->
+
         </plugins>
     </build>
 
