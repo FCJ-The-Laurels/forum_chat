@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tài Liệu API</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.6; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; }
+        h1, h2, h3 { color: #0056b3; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        h1 { font-size: 2.5em; }
+        h2 { font-size: 2em; margin-top: 40px; }
+        h3 { font-size: 1.5em; margin-top: 30px; border-bottom: 1px solid #eee; }
+        code { background-color: #f4f4f4; padding: 2px 6px; border-radius: 4px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+        pre { background-color: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto; }
+        pre code { padding: 0; background: none; }
+        strong { color: #d9534f; }
+        ul { padding-left: 20px; }
+        li { margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #f8f8f8; }
+        .method { font-weight: bold; padding: 4px 8px; border-radius: 4px; color: white; }
+        .get { background-color: #28a745; }
+        .post { background-color: #007bff; }
+        .put { background-color: #ffc107; color: #333; }
+        .delete { background-color: #dc3545; }
+        .endpoint { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; background-color: #e9ecef; padding: 5px 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <h1>Tài Liệu API</h1>
+    <p>Đây là tài liệu mô tả các API của project.</p>
+
+    <nav>
+        <h2>Mục Lục</h2>
+        <ul>
+            <li><a href="#authentication">1. Authentication</a></li>
+            <li><a href="#chat-rooms">2. Chat Rooms</a></li>
+            <li><a href="#files">3. Files</a></li>
+            <li><a href="#internal-tools-dev">4. Internal Tools (Dev)</a></li>
+        </ul>
+    </nav>
+
+    <hr>
+
+    <section id="authentication">
+        <h2>1. Authentication</h2>
+        <p>Không có endpoint đăng nhập/đăng ký trực tiếp. Thay vào đó, hệ thống sử dụng JWT (JSON Web Token) để xác thực. Token phải được gửi kèm trong header <code>Authorization</code> của mỗi request yêu cầu xác thực.</p>
+        <p><strong>Định dạng Header:</strong></p>
+        <pre><code>Authorization: Bearer &lt;your_jwt_token&gt;</code></pre>
+        <p>Để lấy token cho mục đích thử nghiệm ở môi trường <code>dev</code>, hãy sử dụng endpoint trong mục <a href="#internal-tools-dev">Internal Tools (Dev)</a>.</p>
+    </section>
+
+    <hr>
+
+    <section id="chat-rooms">
+        <h2>2. Chat Rooms</h2>
+        <p>Controller quản lý các phòng chat và tin nhắn.</p>
+
+        <h3>2.1 Lấy danh sách phòng chat của tôi</h3>
+        <p>Lấy danh sách tất cả các phòng chat mà người dùng hiện tại là thành viên.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method get">GET</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/api/v1/chat-rooms/me</code></li>
+            <li><strong>Yêu cầu xác thực:</strong> Có</li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>List&lt;ChatRoomResponse&gt;</code>
+                        <pre><code class="language-json">[
+    {
+        "id": "uuid-string-cua-phong-chat",
+        "name": "Tên phòng chat",
+        "participantIds": ["user-id-1", "user-id-2"]
+    }
+]</code></pre>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+
+        <h3>2.2 Lấy lịch sử tin nhắn của phòng chat</h3>
+        <p>Lấy lịch sử tin nhắn trong một phòng chat cụ thể, có phân trang.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method get">GET</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/api/v1/chat-rooms/{roomId}/messages</code></li>
+            <li><strong>Yêu cầu xác thực:</strong> Có</li>
+            <li><strong>Path Variable:</strong>
+                <ul>
+                    <li><code>roomId</code> (String): ID của phòng chat.</li>
+                </ul>
+            </li>
+            <li><strong>Query Parameters (Phân trang):</strong>
+                <ul>
+                    <li><code>page</code> (int, optional, default: 0): Số trang.</li>
+                    <li><code>size</code> (int, optional, default: 50): Số lượng tin nhắn trên mỗi trang.</li>
+                    <li><code>sort</code> (string, optional, default: <code>timestamp,desc</code>): Thuộc tính và thứ tự sắp xếp.</li>
+                </ul>
+            </li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>Page&lt;MessageResponse&gt;</code>
+                        <pre><code class="language-json">{
+    "content": [
+        {
+            "id": "uuid-string-cua-tin-nhan",
+            "roomId": "uuid-string-cua-phong-chat",
+            "senderId": "user-id-cua-nguoi-gui",
+            "content": "Nội dung tin nhắn",
+            "timestamp": "2023-10-27T10:00:00.000Z"
+        }
+    ],
+    "pageable": { ... },
+    "last": true,
+    "totalPages": 1,
+    "totalElements": 1,
+    "size": 50,
+    "number": 0,
+    "sort": { ... },
+    "first": true,
+    "numberOfElements": 1,
+    "empty": false
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+
+        <h3>2.3 Tạo phòng chat mới (Internal)</h3>
+        <p>Tạo một phòng chat mới với các thành viên được chỉ định.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method post">POST</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/internal/api/v1/chat-rooms</code></li>
+            <li><strong>Yêu cầu xác thực:</strong> Không (nhưng là API nội bộ)</li>
+            <li><strong>Request Body:</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>CreateChatRoomRequest</code>
+                        <pre><code class="language-json">{
+    "name": "Tên phòng chat mới",
+    "participantIds": ["user-id-1", "user-id-2"]
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>ChatRoomResponse</code>
+                        <pre><code class="language-json">{
+    "id": "uuid-string-moi-tao",
+    "name": "Tên phòng chat mới",
+    "participantIds": ["user-id-1", "user-id-2"]
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+    </section>
+
+    <hr>
+
+    <section id="files">
+        <h2>3. Files</h2>
+        <p>Controller quản lý việc tải file lên server.</p>
+        <h3>3.1 Tải file lên</h3>
+        <p>Tải một file lên server. Server sẽ tự động phân loại file vào các thư mục <code>images</code>, <code>audio</code>, hoặc <code>documents</code> dựa trên <code>Content-Type</code>.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method post">POST</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/api/v1/files/upload</code></li>
+            <li><strong>Yêu cầu xác thực:</strong> Không</li>
+            <li><strong>Request Body:</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>multipart/form-data</code></li>
+                    <li><strong>Form Data:</strong>
+                        <ul>
+                            <li><code>file</code>: File cần tải lên.</li>
+                        </ul>
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>FileUploadResponse</code>
+                        <pre><code class="language-json">{
+    "fileDownloadUri": "http://&lt;server_address&gt;/uploads/images/uuid-random.jpg",
+    "metadata": {
+        "originalFileName": "ten-file-goc.jpg",
+        "size": 123456,
+        "contentType": "image/jpeg"
+    }
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Responses Lỗi:</strong>
+                <ul>
+                    <li><code>400 Bad Request</code>: Nếu không có file nào được chọn hoặc loại file không được hỗ trợ.</li>
+                    <li><code>500 Internal Server Error</code>: Nếu có lỗi xảy ra trong quá trình lưu file.</li>
+                </ul>
+            </li>
+        </ul>
+    </section>
+
+    <hr>
+
+    <section id="internal-tools-dev">
+        <h2>4. Internal Tools (Dev)</h2>
+        <p>Các API này chỉ dành cho mục đích phát triển và thử nghiệm, chỉ hoạt động khi project chạy với profile <code>dev</code>.</p>
+
+        <h3>4.1 Tạo Token Thử Nghiệm (Profile: dev)</h3>
+        <p>Tạo một JWT token để sử dụng cho việc thử nghiệm các API yêu cầu xác thực.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method post">POST</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/test/generate-token</code></li>
+            <li><strong>Profile:</strong> <code>dev</code></li>
+            <li><strong>Request Body:</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>TestTokenRequest</code>
+                        <pre><code class="language-json">{
+    "userId": "my-test-user",
+    "roles": ["USER", "ADMIN"]
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong> <code>TestTokenResponse</code>
+                        <pre><code class="language-json">{
+    "accessToken": "your.generated.jwt.token"
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+
+        <h3>4.2 Tạo Token Nhanh cho User (Internal)</h3>
+        <p>Tạo nhanh một JWT token cho một <code>userId</code> bất kỳ với danh sách quyền rỗng.</p>
+        <ul>
+            <li><strong>Phương thức:</strong> <span class="method get">GET</span></li>
+            <li><strong>Endpoint:</strong> <code class="endpoint">/internal/api/v1/gentoken/{userId}</code></li>
+            <li><strong>Path Variable:</strong>
+                <ul>
+                    <li><code>userId</code> (String): User ID bạn muốn tạo token.</li>
+                </ul>
+            </li>
+            <li><strong>Response (200 OK):</strong>
+                <ul>
+                    <li><strong>Content-Type:</strong> <code>application/json</code></li>
+                    <li><strong>Body:</strong>
+                        <pre><code class="language-json">{
+    "token": "your.generated.jwt.token"
+}</code></pre>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+    </section>
+
+</body>
+</html>
