@@ -3,6 +3,7 @@ package com.example.ojt_prj.presantation.controller;
 import com.example.ojt_prj.presantation.dto.SignalingMessage;
 import com.example.ojt_prj.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
@@ -10,28 +11,37 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 
+import java.util.HashMap;
 import java.util.Map;
 
 @Controller
 @RequiredArgsConstructor
+@Slf4j
 public class CallController {
 
     private final SimpMessageSendingOperations messagingTemplate;
 
     @MessageMapping("/call.signal/{roomId}")
     public void handleSignaling(
-            @DestinationVariable String roomId, // ✅ SỬA LỖI: Đổi UUID thành String
+            @DestinationVariable String roomId,
             @Payload SignalingMessage message,
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
-        // TODO: Add validation to ensure the currentUser is part of the roomId
+        log.info("handleSignaling principal = {}, id = {}",
+                currentUser,
+                currentUser != null ? currentUser.getId() : null);
 
-        Map<String, Object> outgoingMessage = Map.of(
-                "type", message.getType(),
-                "payload", message.getPayload(),
-                "senderId", currentUser.getId()
-        );
+        if (currentUser == null || currentUser.getId() == null) {
+            log.error("UserPrincipal hoặc id đang null, dừng gửi signal.");
+            return;
+        }
+
+        Map<String, Object> outgoingMessage = new HashMap<>();
+        outgoingMessage.put("type", message.getType());
+        outgoingMessage.put("payload", message.getPayload());
+        outgoingMessage.put("senderId", currentUser.getId());
 
         messagingTemplate.convertAndSend("/topic/call/" + roomId, outgoingMessage);
     }
+
 }
