@@ -11,253 +11,252 @@
     </style>
 </head>
 <body>
-    <h1>WebRTC Call Test</h1>
-    <div class="controls">
-        <label for="token">JWT Token:</label>
-        <input type="text" id="token" size="80" placeholder="Enter your JWT token here">
-        <br><br>
-        <label for="roomId">Room ID:</label>
-        <input type="text" id="roomId" value="test-room-1">
-        <button id="connectButton">Connect</button>
-        <button id="hangupButton" disabled>Hang Up</button>
+<h1>WebRTC Call Test</h1>
+<div class="controls">
+    <label for="token">JWT Token:</label>
+    <input type="text" id="token" size="80" placeholder="Enter your JWT token here">
+    <br><br>
+    <label for="roomId">Room ID:</label>
+    <input type="text" id="roomId" value="test-room-1">
+    <button id="connectButton">Connect</button>
+    <button id="hangupButton" disabled>Hang Up</button>
+</div>
+<div class="videos">
+    <div>
+        <h2>Local Video</h2>
+        <video id="localVideo" autoplay muted playsinline></video>
     </div>
-    <div class="videos">
-        <div>
-            <h2>Local Video</h2>
-            <video id="localVideo" autoplay muted playsinline></video>
-        </div>
-        <div>
-            <h2>Remote Video</h2>
-            <video id="remoteVideo" autoplay playsinline></video>
-        </div>
+    <div>
+        <h2>Remote Video</h2>
+        <video id="remoteVideo" autoplay playsinline></video>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.1/dist/sockjs.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
-    <script>
-        const localVideo = document.getElementById('localVideo');
-        const remoteVideo = document.getElementById('remoteVideo');
-        const connectButton = document.getElementById('connectButton');
-        const hangupButton = document.getElementById('hangupButton');
-        const roomIdInput = document.getElementById('roomId');
-        const tokenInput = document.getElementById('token');
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<script>
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const connectButton = document.getElementById('connectButton');
+    const hangupButton = document.getElementById('hangupButton');
+    const roomIdInput = document.getElementById('roomId');
+    const tokenInput = document.getElementById('token');
 
-        let stompClient = null;
-        let localStream = null;
-        let peerConnection = null;
-        let roomId = null;
-        let userId = null; // Will be decoded from token
+    let stompClient = null;
+    let localStream = null;
+    let peerConnection = null;
+    let roomId = null;
+    let userId = null; // Will be decoded from token
 
-        // Replace with your STUN server
-        const configuration = {
-            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-        };
+    // Replace with your STUN server
+    const configuration = {
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    };
 
-        connectButton.onclick = connect;
-        hangupButton.onclick = hangup;
+    connectButton.onclick = connect;
+    hangupButton.onclick = hangup;
 
-        function getUserIdFromToken(token) {
-            if (!token) return null;
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                console.log("Token payload:", payload);
-                return payload.sub; // 'sub' usually holds the user ID
-            } catch (e) {
-                console.error("Failed to decode token:", e);
-                return null;
-            }
+    function getUserIdFromToken(token) {
+        if (!token) return null;
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            console.log("Token payload:", payload);
+            return payload.sub; // 'sub' usually holds the user ID
+        } catch (e) {
+            console.error("Failed to decode token:", e);
+            return null;
+        }
+    }
+
+    async function connect() {
+        const token = tokenInput.value;
+        if (!token) {
+            alert('Please enter a JWT token.');
+            return;
         }
 
-        async function connect() {
-            const token = tokenInput.value;
-            if (!token) {
-                alert('Please enter a JWT token.');
-                return;
-            }
-
-            userId = getUserIdFromToken(token);
-            if (!userId) {
-                alert('Invalid JWT token.');
-                return;
-            }
-            
-            roomId = roomIdInput.value;
-            if (!roomId) {
-                alert('Please enter a Room ID.');
-                return;
-            }
-
-            connectButton.disabled = true;
-            hangupButton.disabled = false;
-
-            try {
-                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                localVideo.srcObject = localStream;
-            } catch (e) {
-                console.error('Error getting user media:', e);
-                alert('Could not access camera and microphone.');
-                resetState();
-                return;
-            }
-
-            setupWebSocket(token);
+        userId = getUserIdFromToken(token);
+        if (!userId) {
+            alert('Invalid JWT token.');
+            return;
         }
 
-        function setupWebSocket(token) {
-            const socket = new SockJS('/ws'); // Your WebSocket endpoint
-            stompClient = Stomp.over(socket);
-
-            const headers = {
-                'Authorization': `Bearer ${token}`
-            };
-
-            stompClient.connect(headers, () => {
-                console.log('WebSocket connected');
-                stompClient.subscribe(`/topic/call/${roomId}`, onMessageReceived);
-                
-                // Announce presence (optional, but good practice)
-                // You might need another endpoint for this
-                console.log("Subscribed to /topic/call/" + roomId);
-
-                // For testing, let's immediately try to start a call
-                // In a real app, you'd wait for another user.
-                // Here, we assume another user will join and we will create the offer.
-                // To test with two browser tabs, one will create offer, the other will answer.
-                // Let's create a peer connection now.
-                createPeerConnection();
-
-            }, (error) => {
-                console.error('WebSocket connection error:', error);
-                alert('Failed to connect to WebSocket. Check console for details.');
-                resetState();
-            });
+        roomId = roomIdInput.value;
+        if (!roomId) {
+            alert('Please enter a Room ID.');
+            return;
         }
 
-        function createPeerConnection() {
-            peerConnection = new RTCPeerConnection(configuration);
+        connectButton.disabled = true;
+        hangupButton.disabled = false;
 
-            peerConnection.onicecandidate = event => {
-                if (event.candidate) {
-                    console.log("Sending ICE candidate");
-                    sendSignal({
-                        type: 'ice-candidate',
-                        payload: event.candidate
-                    });
-                }
-            };
-
-            peerConnection.ontrack = event => {
-                console.log("Received remote track");
-                remoteVideo.srcObject = event.streams[0];
-            };
-
-            localStream.getTracks().forEach(track => {
-                peerConnection.addTrack(track, localStream);
-            });
-        }
-
-        function onMessageReceived(message) {
-            const signal = JSON.parse(message.body);
-
-            // Ignore messages from self
-            if (signal.senderId.toString() === userId.toString()) {
-                console.log("Ignoring self-sent message");
-                return;
-            }
-            
-            console.log("Received signal:", signal);
-
-            switch (signal.type) {
-                case 'offer':
-                    handleOffer(signal.payload, signal.senderId);
-                    break;
-                case 'answer':
-                    handleAnswer(signal.payload);
-                    break;
-                case 'ice-candidate':
-                    handleIceCandidate(signal.payload);
-                    break;
-                default:
-                    console.warn('Unknown signal type:', signal.type);
-            }
-        }
-
-        async function handleOffer(offer, senderId) {
-            console.log("Handling offer from", senderId);
-            if (!peerConnection) {
-                createPeerConnection();
-            }
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            sendSignal({
-                type: 'answer',
-                payload: answer
-            });
-        }
-
-        async function handleAnswer(answer) {
-            console.log("Handling answer");
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
-        }
-
-        async function handleIceCandidate(candidate) {
-             console.log("Handling ICE candidate");
-            try {
-                await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-            } catch (e) {
-                console.error('Error adding received ice candidate', e);
-            }
-        }
-
-        function sendSignal(message) {
-            if (stompClient && stompClient.connected) {
-                stompClient.send(`/app/call.signal/${roomId}`, {}, JSON.stringify(message));
-            }
-        }
-
-        function hangup() {
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-            if (stompClient) {
-                stompClient.disconnect();
-                stompClient = null;
-            }
-            localStream.getTracks().forEach(track => track.stop());
-            localStream = null;
-            localVideo.srcObject = null;
-            remoteVideo.srcObject = null;
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            localVideo.srcObject = localStream;
+        } catch (e) {
+            console.error('Error getting user media:', e);
+            alert('Could not access camera and microphone.');
             resetState();
-            console.log("Call hung up.");
+            return;
         }
 
-        function resetState() {
-            connectButton.disabled = false;
-            hangupButton.disabled = true;
-            roomIdInput.disabled = false;
-            tokenInput.disabled = false;
-        }
+        setupWebSocket(token);
+    }
 
-        // This button is for the user who initiates the call
-        const callButton = document.createElement('button');
-        callButton.textContent = 'Start Call (Create Offer)';
-        callButton.onclick = async () => {
-            if (!peerConnection) {
-                alert("Connect first!");
-                return;
-            }
-            console.log("Creating offer...");
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            sendSignal({
-                type: 'offer',
-                payload: offer
-            });
+    function setupWebSocket(token) {
+        const socket = new SockJS('/ws'); // Your WebSocket endpoint
+        stompClient = Stomp.over(socket);
+
+        const headers = {
+            'Authorization': `Bearer ${token}`
         };
-        document.querySelector('.controls').appendChild(callButton);
 
-    </script>
+        stompClient.connect(headers, () => {
+            console.log('WebSocket connected');
+            stompClient.subscribe(`/topic/call/${roomId}`, onMessageReceived);
+
+            // Announce presence (optional, but good practice)
+            // You might need another endpoint for this
+            console.log("Subscribed to /topic/call/" + roomId);
+
+            // For testing, let's immediately try to start a call
+            // In a real app, you'd wait for another user.
+            // Here, we assume another user will join and we will create the offer.
+            // To test with two browser tabs, one will create offer, the other will answer.
+            // Let's create a peer connection now.
+            createPeerConnection();
+
+        }, (error) => {
+            console.error('WebSocket connection error:', error);
+            alert('Failed to connect to WebSocket. Check console for details.');
+            resetState();
+        });
+    }
+
+    function createPeerConnection() {
+        peerConnection = new RTCPeerConnection(configuration);
+
+        peerConnection.onicecandidate = event => {
+            if (event.candidate) {
+                console.log("Sending ICE candidate");
+                sendSignal({
+                    type: 'ice-candidate',
+                    payload: event.candidate
+                });
+            }
+        };
+
+        peerConnection.ontrack = event => {
+            console.log("Received remote track");
+            remoteVideo.srcObject = event.streams[0];
+        };
+
+        localStream.getTracks().forEach(track => {
+            peerConnection.addTrack(track, localStream);
+        });
+    }
+
+    function onMessageReceived(message) {
+        const signal = JSON.parse(message.body);
+
+        // Ignore messages from self
+        if (signal.senderId.toString() === userId.toString()) {
+            console.log("Ignoring self-sent message");
+            return;
+        }
+        console.log("Received signal:", signal);
+
+        switch (signal.type) {
+            case 'offer':
+                handleOffer(signal.payload, signal.senderId);
+                break;
+            case 'answer':
+                handleAnswer(signal.payload);
+                break;
+            case 'ice-candidate':
+                handleIceCandidate(signal.payload);
+                break;
+            default:
+                console.warn('Unknown signal type:', signal.type);
+        }
+    }
+
+    async function handleOffer(offer, senderId) {
+        console.log("Handling offer from", senderId);
+        if (!peerConnection) {
+            createPeerConnection();
+        }
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        sendSignal({
+            type: 'answer',
+            payload: answer
+        });
+    }
+
+    async function handleAnswer(answer) {
+        console.log("Handling answer");
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+    }
+
+    async function handleIceCandidate(candidate) {
+        console.log("Handling ICE candidate");
+        try {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (e) {
+            console.error('Error adding received ice candidate', e);
+        }
+    }
+
+    function sendSignal(message) {
+        if (stompClient && stompClient.connected) {
+            stompClient.send(`/app/call.signal/${roomId}`, {}, JSON.stringify(message));
+        }
+    }
+
+    function hangup() {
+        if (peerConnection) {
+            peerConnection.close();
+            peerConnection = null;
+        }
+        if (stompClient) {
+            stompClient.disconnect();
+            stompClient = null;
+        }
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+        localVideo.srcObject = null;
+        remoteVideo.srcObject = null;
+        resetState();
+        console.log("Call hung up.");
+    }
+
+    function resetState() {
+        connectButton.disabled = false;
+        hangupButton.disabled = true;
+        roomIdInput.disabled = false;
+        tokenInput.disabled = false;
+    }
+
+    // This button is for the user who initiates the call
+    const callButton = document.createElement('button');
+    callButton.textContent = 'Start Call (Create Offer)';
+    callButton.onclick = async () => {
+        if (!peerConnection) {
+            alert("Connect first!");
+            return;
+        }
+        console.log("Creating offer...");
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        sendSignal({
+            type: 'offer',
+            payload: offer
+        });
+    };
+    document.querySelector('.controls').appendChild(callButton);
+
+</script>
 </body>
 </html>
