@@ -14,6 +14,8 @@ import org.springframework.stereotype.Controller;
 import java.util.HashMap;
 import java.util.Map;
 
+import java.security.Principal;
+
 @Controller
 @RequiredArgsConstructor
 @Slf4j
@@ -25,32 +27,23 @@ public class CallController {
     public void handleSignaling(
             @DestinationVariable String roomId,
             @Payload SignalingMessage message,
-            @AuthenticationPrincipal UserPrincipal currentUser
-    ) {
+            Principal principal) {
 
-        // Trường hợp không resolve được user từ WebSocket token
-        if (currentUser == null) {
-            log.warn("Signaling message received without authenticated user. roomId={}, message={}", roomId, message);
-            return;
+        String senderId = null;
+        if (principal != null) {
+            // principal chính là Authentication bạn đã set ở StompChannelInterceptor
+            senderId = principal.getName(); // UserPrincipal#getUsername() trả về id
         }
 
-        // Trường hợp message bị lỗi / thiếu type
-        if (message == null || message.getType() == null) {
-            log.warn("Invalid signaling message from user {} in room {}: {}", currentUser.getId(), roomId, message);
-            return;
-        }
+        Map<String, Object> outbound = new HashMap<>();
+        outbound.put("senderId", senderId);
+        outbound.put("type", message.getType());
+        outbound.put("payload", message.getPayload());
 
-        Map<String, Object> outgoingMessage = new HashMap<>();
-        outgoingMessage.put("type", message.getType());
+        log.info("Forward signaling type={} from user={} room={}",
+                message.getType(), senderId, roomId);
 
-        Object payload = message.getPayload();
-        if (payload != null) {
-            outgoingMessage.put("payload", payload);
-        }
-
-        outgoingMessage.put("senderId", currentUser.getId());
-
-        // TODO: bổ sung validate currentUser có thuộc roomId
-        messagingTemplate.convertAndSend("/topic/call/" + roomId, outgoingMessage);
+        messagingTemplate.convertAndSend("/topic/call/" + roomId, outbound);
     }
 }
+
