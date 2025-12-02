@@ -4,11 +4,12 @@ import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.security.Principal;
 import java.util.Collection;
 import java.util.Collections;
 
 @Getter
-public class UserPrincipal implements UserDetails {
+public class UserPrincipal implements UserDetails, Principal {
 
     // ✅ SỬA LỖI: Đảm bảo có trường 'id' để lưu ID người dùng
     private final String id;
@@ -35,6 +36,12 @@ public class UserPrincipal implements UserDetails {
     @Override
     public String getUsername() {
         return this.id; // Dùng ID làm username
+    }
+
+    // Principal interface method - required by java.security.Principal
+    @Override
+    public String getName() {
+        return this.id; // Return ID as name for Principal interface
     }
 
     @Override
