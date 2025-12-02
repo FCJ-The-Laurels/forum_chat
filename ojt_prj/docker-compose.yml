@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: ojt_prj_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: LTadmin
+      MONGO_INITDB_ROOT_PASSWORD: xiaomi14T!
+      MONGO_INITDB_DATABASE: awsrek_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ojt_network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ojt_prj_app
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://LTadmin:xiaomi14T!@mongodb:27017/awsrek_db?authSource=admin
+      SERVER_PORT: 8080
+      JWT_SECRET: ODhkN2Y0OTYtZDYyNy00YjM5LWEzY2UtN2FjZWM0M2U5ZGUyLWV4YW1wbGUtZG8tbm90LXVzZQ==
+      JWT_EXPIRATION_IN_MS: 86400000
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - ojt_network
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+
+networks:
+  ojt_network:
+    driver: bridge
+
