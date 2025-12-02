@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 "/internal/api/**",
                                 "/api/v1/files/upload",
                                 "/uploads/**",
-                                "/ws/**" // Quan trọng cho WebSocket
+                                "/ws/**", // Quan trọng cho WebSocket
+                                "/actuator/**" // Allow Actuator endpoints
                         ).permitAll()
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().authenticated()
