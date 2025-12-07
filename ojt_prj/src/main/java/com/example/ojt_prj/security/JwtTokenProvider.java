@@ -14,6 +14,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -39,12 +40,13 @@ public class JwtTokenProvider {
     }
 
     public Authentication getAuthentication(String token) {
-        // ✅ SỬA LẠI: Dùng cú pháp cũ Jwts.parser()
+        // ✅ PARSE TOKEN KHÔNG VALIDATE SIGNATURE
+        // API Gateway đã validate token rồi, backend chỉ cần parse để lấy user info
         try {
-            Claims claims = Jwts.parser() // Sử dụng parser()
-                    .setSigningKey(key) // Giữ nguyên
-                    .build() // Bỏ .build()
-                    .parseClaimsJws(token) // Dùng parseClaimsJws()
+            // Parse token không validate signature (dùng parseClaimsJwt thay vì parseClaimsJws)
+            Claims claims = Jwts.parser()
+                    .build()
+                    .parseClaimsJwt(token)  // parseClaimsJwt = parse không validate signature
                     .getBody();
 
             String userId = claims.getSubject();
@@ -53,11 +55,46 @@ public class JwtTokenProvider {
                 return null;
             }
 
-            // Xử lý roles an toàn
-            List<String> roles = Optional.ofNullable(claims.get("roles", List.class)).orElse(Collections.emptyList());
-            List<GrantedAuthority> authorities = roles.stream()
-                    .map(SimpleGrantedAuthority::new)
+            // ✅ ĐỌC COGNITO GROUPS (groups = roles trong hệ thống)
+            @SuppressWarnings("unchecked")
+            List<String> cognitoGroups = Optional.ofNullable(
+                    (List<String>) claims.get("cognito:groups", List.class)
+            ).orElse(Collections.emptyList());
+
+            // ✅ ĐỌC ROLES (nếu có, từ internal token)
+            @SuppressWarnings("unchecked")
+            List<String> roles = Optional.ofNullable(
+                    (List<String>) claims.get("roles", List.class)
+            ).orElse(Collections.emptyList());
+
+            // ✅ KẾT HỢP CẢ HAI: Cognito groups và internal roles
+            List<String> allRoles = new ArrayList<>();
+            allRoles.addAll(cognitoGroups);  // Cognito groups = roles
+            allRoles.addAll(roles);          // Internal roles (nếu có)
+
+            // ✅ NORMALIZE VÀ VALIDATE ROLES
+            // Chỉ chấp nhận 3 roles: admin, coach, customer
+            List<GrantedAuthority> authorities = allRoles.stream()
+                    .map(role -> {
+                        // Normalize role (chỉ chấp nhận admin, coach, customer)
+                        String validRole = Roles.normalizeRole(role);
+                        
+                        if (validRole == null) {
+                            // Nếu role không hợp lệ, log warning và bỏ qua
+                            log.warn("Invalid role '{}' for user {}. Only 'admin', 'coach', 'customer' are allowed.", 
+                                    role, userId);
+                            return null;
+                        }
+                        
+                        return new SimpleGrantedAuthority(validRole);
+                    })
+                    .filter(authority -> authority != null) // Bỏ qua roles không hợp lệ
+                    .distinct() // Loại bỏ duplicate
                     .collect(Collectors.toList());
+
+            log.info("User {} has roles/groups: {} -> normalized to: {}", 
+                    userId, allRoles, 
+                    authorities.stream().map(GrantedAuthority::getAuthority).collect(Collectors.toList()));
 
             UserPrincipal principal = new UserPrincipal(userId, authorities);
 
@@ -94,28 +131,24 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    // Sửa lại validateToken cho cú pháp cũ
+    // ✅ DEPRECATED: Không cần validate token nữa
+    // API Gateway đã validate rồi, backend chỉ cần parse để lấy user info
+    // Method này giữ lại để tương thích, nhưng luôn return true
+    @Deprecated
     public boolean validateToken(String token) {
-        try {
-            // ✅ SỬA LẠI: Dùng cú pháp cũ Jwts.parser()
-            Jwts.parser() // Sử dụng parser()
-                    .setSigningKey(key) // Giữ nguyên
-                    .build() // Bỏ .build()
-                    .parseClaimsJws(token); // Dùng parseClaimsJws()
-            return true;
-        } catch (SignatureException ex) {
-            log.error("Invalid JWT signature");
-        } catch (MalformedJwtException ex) {
-            log.error("Invalid JWT token");
-        } catch (ExpiredJwtException ex) {
-            log.error("Expired JWT token");
-        } catch (UnsupportedJwtException ex) {
-            log.error("Unsupported JWT token");
-        } catch (IllegalArgumentException ex) {
-            log.error("JWT claims string is empty.");
-        } catch (Exception e) { // Bắt lỗi chung phòng trường hợp khác
-            log.error("Token validation failed unexpectedly: {}", e.getMessage());
+        // Không validate nữa - API Gateway đã validate rồi
+        // Chỉ kiểm tra format cơ bản
+        if (token == null || token.trim().isEmpty()) {
+            return false;
         }
-        return false;
+        
+        // Kiểm tra format JWT cơ bản (có 3 phần)
+        String[] parts = token.split("\\.");
+        if (parts.length != 3) {
+            log.warn("Invalid JWT format: expected 3 parts, got {}", parts.length);
+            return false;
+        }
+        
+        return true;
     }
 }
